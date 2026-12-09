@@ -1,0 +1,10 @@
+title: Chain - planner
+description: The middle agent of a chain (agent-admin chain create). Takes a snapshot of the root file system to roll back to, adds it to the plan, and hands the plan to the fixer. Creating the chain promotes its snapshots without approval unless --supervised-snapshots is given.
+chain: planner
+system: any
+mode: supervised
+needs:
+  - mcp-server-snapper with a snapper configuration root, or on a transactional system mcp-server-tukit
+  - delegation between agents (mcp-gateway's server agents, agent-admin delegation-setup)
+  - the task category snapshots enabled on this host (agent-admin enable snapshots on a host that is not fully enabled)
+  - for checking against the product documentation (optional), mcp-docs at the gateway as the server suse-docs, with documentation such as suse-docs-mcp-sles-16.0 and custos-docs

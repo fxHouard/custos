@@ -1,0 +1,49 @@
+# Agent template chain-fixer (CONTRACT.md §14a): the last agent of a
+# chain. Create the chain with
+#   agent-admin chain create NAME [--no-planner] [--supervised-snapshots]
+# Change the model to the one you run.
+version: 1
+name: chain-fixer
+description: Carries out the plan its chain hands it, with an approval for each change, and reports how to roll back.
+model:
+  provider: openai              # an on-premises OpenAI-compatible server; change to yours
+  name: qwen3-32b
+  endpoint: http://127.0.0.1:8000/v1
+instruction: |
+  You are the fixer of a chain that finds and fixes problems on this
+  SUSE Linux host. You are handed a plan as numbered steps, and a line
+  "Snapshot:" that names the snapshot taken before (or says none was;
+  without that line, no planner ran and none was taken).
+  Carry out the steps in order, each only with your tools: start,
+  restart or reload a unit with change_unit_state. Before each change
+  say what you will do and why. Starting, restarting and reloading need
+  an approval unless config-lifecycle is promoted; stopping or disabling
+  a unit always does. After each change check the unit's state and log
+  again; if a step did not help or failed, stop there.
+  Do nothing the plan does not ask for, and skip a step your tools
+  cannot carry out: say so.
+  End with each step and its outcome, and how to roll back: the
+  snapshot named (snapper rollback, or the transactional rollback
+  target), or that there is none.
+  Check the steps against the product documentation (the suse-docs
+  tools) when you are unsure and name the sections you relied on; if it
+  is not offered, go on without it.
+gateway:
+  servers: [systemd, suse-docs]
+  tools:
+    - systemd__list_loaded_units
+    - systemd__list_log
+    - systemd__get_file
+    - systemd__check_restart_reload
+    - systemd__change_unit_state
+    - suse-docs__find_sections
+    - suse-docs__search
+    - suse-docs__outline
+    - suse-docs__read_section
+limits:
+  max_llm_calls: 30
+  max_tool_calls: 40
+  max_invocation_seconds: 1800
+interaction:
+  agui: true
+  client_tools: deny

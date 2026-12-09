@@ -42,8 +42,15 @@ func TestDefaults(t *testing.T) {
 
 	// Every template's draft gets the defaults, and stays valid.
 	l, _ := List(a)
-	for name := range l.Templates {
-		cfg, err := Draft(a, "x-"+name[:3], name)
+	for name, tm := range l.Templates {
+		var link *Link
+		if tm.Chain != "" {
+			link = &Link{Chain: "c", Role: tm.Chain}
+			if handsOver(tm.Chain) {
+				link.Next = "c-next"
+			}
+		}
+		cfg, err := draftOn(a, "x-"+name[:3], name, Backend{}, link)
 		if err != nil {
 			t.Fatalf("draft %s: %v", name, err)
 		}

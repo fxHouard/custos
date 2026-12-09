@@ -389,7 +389,8 @@ patch-errata:
 
 GA ships at least `patch-errata`, `security-response` and
 `config-lifecycle`, and with the bundled diagnostics install (§6b, O16)
-`diagnostics` and `compliance-audit`. A category name has the form of an agent name
+`diagnostics` and `compliance-audit`, and `snapshots` (a snapshot of the
+root file system before a change, a chain planner's work, §14a). A category name has the form of an agent name
 (§13). Each permission in the agent data may name its category (an added
 field, §6):
 
@@ -1305,7 +1306,7 @@ the package's of the same name; one without `template.yaml` hides it):
 
 | File | Contents |
 |---|---|
-| `template.yaml` | `title`, `description`, `system` (`classic`, `transactional` or `any`: the systems it is for), `mode` (`advisory` or `supervised`: an agent is never created `bounded`), `needs` (what the gateway must have, as text), `backends` (where an agent made from it may run: `systemd`, `openshell`; none named: `systemd` only), `needs_openshell` (what an agent in an OpenShell sandbox needs on top, as text; only with `openshell` in `backends`). Unknown keys are errors |
+| `template.yaml` | `title`, `description`, `system` (`classic`, `transactional` or `any`: the systems it is for), `mode` (`advisory` or `supervised`: an agent is never created `bounded`), `needs` (what the gateway must have, as text), `backends` (where an agent made from it may run: `systemd`, `openshell`; none named: `systemd` only), `needs_openshell` (what an agent in an OpenShell sandbox needs on top, as text; only with `openshell` in `backends`), `chain` (its role in a chain of agents, below). Unknown keys are errors |
 | `agent.yaml` | the configuration (§14), its `name` the template's |
 | `permissions.yaml` | the gateway permissions (§6), as `agent-admin permissions` takes them; categories (§6a) from the catalog, never `autonomous` |
 | `envelopes/<category>.yaml` | optional: a suggested envelope (§6a) for a category its permissions name, for `agent-admin promote` |
@@ -1316,6 +1317,53 @@ and gives it the template's permissions and mode; its categories stay
 supervised. Promoting one is a separate step, as for any agent. A
 template grants nothing by itself: the gateway enforces the permissions
 as it does any agent's.
+
+### Chains of agents
+
+A template with `chain` (`triage`, `planner` or `fixer`, an added key of
+`template.yaml`) is one of a chain: agents that hand the work over to
+the next by delegation (§9, the gateway's server `agents`). It is never
+created on its own (`create --template` and `draft` refuse it, a
+control plane does not offer it): `agent-admin chain create NAME` (§17)
+creates the chain from the templates named `chain-<role>`, the last
+first, as `NAME-triage`, `NAME-plan` and `NAME-fix`. NAME has at most 25
+characters. Delegation must be on.
+
+- `triage` (advisory) reads, diagnoses, and hands a numbered plan over;
+- `planner` (supervised) takes a snapshot of the root file system
+  before anything changes (category `snapshots`, §6a; on a
+  transactional system the current snapshot is noted instead) and
+  hands the plan over with a line `Snapshot: …`;
+- `fixer` (supervised) carries the plan out, each change as its own
+  permissions and categories allow, and reports what it did and how to
+  roll back.
+
+`--no-planner` leaves the planner out: triage hands over to the fixer.
+A template that hands over (`triage`, `planner`) names the next agent
+as `{next}` in `agent.yaml` and in a permission of the server `agents`
+(`args: {agent: '^{next}$'}`): its agent may delegate to the next one
+only. The fixer's names none. Each agent records its place in
+`/etc/custos/agents/<name>/chain`:
+
+```yaml
+chain: web
+role: triage
+next: web-plan     # absent for the last
+```
+
+`compare` and `apply-template` fill in `{next}` from it, refuse a chain
+template for an agent outside a chain, and refuse another template for
+one in it.
+
+The planner's snapshots are promoted at `chain create`, within the
+envelope of the planner template's `envelopes/snapshots.yaml`: an
+exception to "a template's categories stay supervised", chosen by the
+person creating the chain and recorded as any promotion
+(`category.promoted`, by that person, with readiness bypassed and the
+reason saying `chain create`). `--supervised-snapshots` leaves them
+supervised, each needing an approval. The host's enablement (§6b)
+applies: without `snapshots` enabled, no chain with a planner is
+created, and nothing of it stays.
 
 Creating an agent from a template records the template's name in
 `/etc/custos/agents/<name>/template`. `agent-admin compare` shows how an
@@ -1614,11 +1662,12 @@ standard error:
 | `create NAME --from FILE` | `FILE` `-` (here and for `edit` and `check`) is stdin, so a control plane needs no file of its own. Validates; writes the sysusers.d file and runs `systemd-sysusers`; installs `agent.yaml`; writes the gateway agent data (supervised, no permissions); writes the schedules' timer drop-ins; enables the socket and timers |
 | `edit NAME --from FILE` | validates, replaces `agent.yaml`, syncs schedules (a new schedule's timer is enabled and started, a removed one's disabled; one that stays keeps its state, and restarts for its calendar if it runs); systemd agents: `try-restart agent@<name>.service`; OpenShell agents: the policy, the profile and the sandbox as in §16a (at least `try-restart agent-openshell@<name>.service`). `sandbox.kind` (and `sandbox.openshell_gateway`, `sandbox.openshell_driver`) stay as created |
 | `create NAME --template TEMPLATE [--from FILE \| BACKEND]` | `create` from a template (§14a): its configuration as `draft` gives it (named `NAME`, with the model defaults, for BACKEND), or `FILE`'s; then the template's permissions and mode in the gateway agent data. The template's `backends` must allow where the agent runs (BACKEND, or `FILE`'s `sandbox.kind`); BACKEND is not given with `--from`. With `--sandbox openshell` it prints what is next: `idp-client`, `check-token` and `set-credential`, which makes the sandbox (§16a) |
+| `chain create NAME [--no-planner] [--supervised-snapshots]` | a chain of agents from the chain templates (§14a): `NAME-fix`, `NAME-plan` and `NAME-triage`, each created as `create --template` does with the next agent's name filled in and its place recorded, then the planner's `snapshots` promoted as `promote --despite-readiness` does, unless `--supervised-snapshots`. `--no-planner` leaves the planner out. Refused when delegation is off (no `/etc/mcp-gateway/servers.d/agents.yaml`), when one of the agents exists, or for a category not enabled; on an error, the agents it created are deleted again |
 | `compare [NAME…] [--template TEMPLATE]` | each agent (all without names) against its template (§14a), as JSON: `[{"agent", "template", "recorded", "configuration"?: {"same", "diff"?}, "permissions"?: {"same", "added", "removed"}, "error"?}]`. `template` is the recorded one, or `--template`'s (one agent only); `recorded` whether it is the recorded one. `diff` is a line diff of both configurations as `apply-template` would leave them, comments left out and keys sorted: lines starting `- ` are the agent's, `+ ` the template's, two spaces both, `…` between parts. `added` and `removed` are the permissions applying the template's would add and remove, regardless of order. `error` says why there is no comparison (no template recorded or named, a template that cannot be used) |
 | `apply-template NAME [--template TEMPLATE] [--configuration] [--permissions]` | the template's configuration (as `edit` applies one) and/or permissions (as `permissions` sets them, refused as `create --template` is for a disabled category), both without either option, keeping what §14a lists; then records the template. Without `--template`, the recorded one |
 | `draft NAME [--template TEMPLATE] [BACKEND]` | a new agent's starting configuration on standard output: the template's, or a blank one, named `NAME`, with the model defaults (§14b). BACKEND is where it runs: `--sandbox systemd` (the default) or `--sandbox openshell` with `--openshell-driver container\|systemd` (default `container`), `--openshell-gateway NAME` (default `openshell`) and `--token-url URL` or `--static-token` (and `--gateway-config FILE`, as for `idp-client`). For OpenShell, `gateway.url` is mcp-gateway's `http.audience` and `gateway.oauth` the agent's OAuth client: `client_id` `agent-NAME`, the gateway's `http.scopes`, `token_url` from `--token-url` or, for a Keycloak issuer (`…/realms/<realm>`), its token endpoint (refused otherwise); `--static-token` leaves `oauth` out. Any `gateway.socket` goes, the `sandbox` line names the driver and gateway, comments stay, and the model endpoint is kept (a loopback one becomes the sandbox's name for the host, §16a). Refused when the template's `backends` do not allow it. Needs no root |
 | `defaults [--from FILE \| --clear]` | the model defaults (§14b), as JSON: `{"model"?: {"provider", "name", "endpoint"?, "credential"?, "temperature"?, "timeout_seconds"?, "max_output_tokens"?, "reasoning_effort"?}}`, needing no root; `--from` checks and replaces them (`FILE` `-` is stdin), `--clear` removes them |
-| `templates` | the templates (§14a), as JSON: `{"transactional", "templates": {"<template>": {"title", "description", "system", "mode", "needs"?, "backends", "needs_openshell"?, "dir", "servers", "categories"?, "envelopes"?, "error"?}}}`, where `error` says why one cannot be used (a category not in the catalog, say). Needs no root |
+| `templates` | the templates (§14a), as JSON: `{"transactional", "templates": {"<template>": {"title", "description", "system", "mode", "needs"?, "backends", "needs_openshell"?, "chain"?, "dir", "servers", "categories"?, "envelopes"?, "error"?}}}`, where `chain` is a chain template's role (§14a) and `error` says why one cannot be used (a category not in the catalog, say). Needs no root |
 | `check NAME\|FILE` | validates only; needs no root for a FILE |
 | `mode NAME MODE`, `permissions NAME < list.yaml` | the gateway agent data (§6). Like `pause`, `resume`, `stop-all` and `release-all`, it returns once the gateway's OPA has loaded the change (`stop-all` and `pause` act on the host first, §8) (it reads it back on `/run/mcp-gateway/opa.sock`, for up to 20 s), so the change is in force when the command returns |
 | `owners NAME [RULE…]` | sets who may approve the agent's calls besides the servers' approvers (§7), in its agent data; none clears them. Refuses `self` and an agent's own user or group; returns once the gateway's OPA has loaded it |

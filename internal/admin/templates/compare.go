@@ -121,11 +121,18 @@ func compare(a *admin.Admin, c *Comparison) error {
 	if err != nil {
 		return err
 	}
+	link, err := ChainLink(a, c.Agent)
+	if err != nil {
+		return err
+	}
+	if err := t.checkLink(link); err != nil {
+		return err
+	}
 	cur, err := os.ReadFile(filepath.Join(a.AgentDir(c.Agent), "agent.yaml"))
 	if err != nil {
 		return err
 	}
-	want, err := templateConfig(a, c.Agent, t.Dir, cur)
+	want, err := templateConfig(a, c.Agent, t.Dir, cur, link)
 	if err != nil {
 		return err
 	}
@@ -138,7 +145,7 @@ func compare(a *admin.Admin, c *Comparison) error {
 	if err != nil {
 		return err
 	}
-	perms, err := templatePermissions(a, t.Dir)
+	perms, err := permissionsFor(a, t, link)
 	if err != nil {
 		return fmt.Errorf("template %s: permissions.yaml: %w", c.Template, err)
 	}
@@ -166,9 +173,16 @@ func Apply(a *admin.Admin, name, tmpl string, configuration, permissions bool) e
 	if err != nil {
 		return err
 	}
+	link, err := ChainLink(a, name)
+	if err != nil {
+		return err
+	}
+	if err := t.checkLink(link); err != nil {
+		return err
+	}
 	var perms []map[string]any
 	if permissions {
-		if perms, err = templatePermissions(a, t.Dir); err != nil {
+		if perms, err = permissionsFor(a, t, link); err != nil {
 			return fmt.Errorf("template %s: permissions.yaml: %w", tmpl, err)
 		}
 		if err := a.CheckEnabled(name, "apply-template "+tmpl, perms); err != nil {
@@ -181,7 +195,7 @@ func Apply(a *admin.Admin, name, tmpl string, configuration, permissions bool) e
 		if err != nil {
 			return err
 		}
-		want, err := templateConfig(a, name, t.Dir, cur)
+		want, err := templateConfig(a, name, t.Dir, cur, link)
 		if err != nil {
 			return err
 		}
@@ -211,11 +225,12 @@ func Apply(a *admin.Admin, name, tmpl string, configuration, permissions bool) e
 // templateConfig is the template's agent.yaml for the agent: the
 // template's document, its comments kept, with the agent's own keys
 // (agentKeys, and gateway's but servers and tools) taken from cur.
-func templateConfig(a *admin.Admin, name, dir string, cur []byte) ([]byte, error) {
+func templateConfig(a *admin.Admin, name, dir string, cur []byte, link *Link) ([]byte, error) {
 	tb, err := os.ReadFile(filepath.Join(dir, "agent.yaml"))
 	if err != nil {
 		return nil, err
 	}
+	tb = withNext(tb, link)
 	var tdoc, cdoc yaml.Node
 	if err := yaml.Unmarshal(tb, &tdoc); err != nil || len(tdoc.Content) == 0 || tdoc.Content[0].Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("the template's agent.yaml is not a mapping: %v", err)

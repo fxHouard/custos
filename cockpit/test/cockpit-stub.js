@@ -6,7 +6,8 @@
 // superuser].
 (function () {
     // agent-admin templates (§14a) on a system with a writable root: one
-    // template for it, one for transactional systems, one that cannot be used.
+    // template for it, one for transactional systems, one that cannot be used,
+    // and one of a chain (agent-admin chain create, never offered alone).
     const defaults = window.__defaults = {}; // /etc/custos/defaults.yaml
     // The credential store (agent-admin set-credential): disk-watch has
     // its model's, patch-pilot an old one but not its model's.
@@ -22,6 +23,8 @@
         "patch-pilot-transactional": { title: "Patch pilot (transactional)", description: "Updates an immutable system.", system: "transactional",
             mode: "supervised", needs: ["mcp-server-tukit"], dir: "/usr/share/custos/templates/patch-pilot-transactional", servers: ["tukit"] },
         "cleaner": { title: "cleaner", dir: "/etc/custos/templates/cleaner", error: "template cleaner: permissions.yaml: no task category \"tidy\"" },
+        "chain-fixer": { title: "Chain: fixer", description: "Carries out a chain's plan.", system: "any", mode: "supervised",
+            dir: "/usr/share/custos/templates/chain-fixer", servers: ["systemd"], chain: "fixer" },
     } };
     const TEMPLATE_CONFIG = n => "# Agent template " + n + "\nversion: 1\nname: " + n + "\ndescription: x\nmodel:\n  provider: openai\n" +
         "  name: qwen3-32b\n  endpoint: http://127.0.0.1:8000/v1\ngateway:\n  servers: [systemd]\n";

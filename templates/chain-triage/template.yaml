@@ -1,0 +1,11 @@
+title: Chain - triage
+description: The first agent of a chain (agent-admin chain create). Looks into a problem, reports the likely cause and a plan, and hands the plan to the next agent. Read-only.
+chain: triage
+system: any
+mode: advisory
+needs:
+  - systemd-mcp, mcp-server-zypp, mcp-server-snapper and firewalld-mcp, as far as they are installed
+  - mcp-gateway-exec-server with exec.d-disk-usage.yaml in /etc/mcp-gateway/exec.d/ (disk_usage)
+  - on a transactional system, mcp-server-tukit
+  - delegation between agents (mcp-gateway's server agents, agent-admin delegation-setup)
+  - for checking against the product documentation (optional), mcp-docs at the gateway as the server suse-docs, with documentation such as suse-docs-mcp-sles-16.0 and custos-docs
