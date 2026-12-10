@@ -25,7 +25,7 @@ first working agent.
 | [6. Permissions and autonomy modes](06-permissions-and-modes.md) | advisory, supervised, bounded; permission lists; task categories, promotion, readiness, review, automatic demotion; pause |
 | [7. Approving an agent's calls](07-approvals.md) | the flow, who may decide, Cockpit and command line, grants, notifications |
 | [8. Using the Custos page in Cockpit](08-cockpit.md) | logging in, roles, the tabs, the emergency stop |
-| [9. Administering agents](09-administration.md) | `agent-admin`, create, agent templates, edit, delete, pause, stop, schedules, backups |
+| [9. Administering agents](09-administration.md) | `agent-admin`, create, agent templates, chains of agents, edit, delete, pause, stop, schedules, backups |
 | [10. Monitoring agents and reading the audit record](10-monitoring-and-audit.md) | the control API, journal fields, the gateway's audit, retention |
 | [11. Agents in OpenShell sandboxes, the gateway's HTTPS listener and the identity provider](11-openshell.md) | agents in OpenShell, the HTTPS listener, Keycloak or another IdP, tokens |
 | [12. Troubleshooting](12-troubleshooting.md) | symptoms, causes and fixes; every error message |
@@ -45,6 +45,7 @@ first working agent.
 | How do I let one agent ask another? | [03-gateway.md#delegation](03-gateway.md#delegation) |
 | How do I create an agent? | [04-first-agent.md](04-first-agent.md), [09-administration.md#create](09-administration.md#create) |
 | Is there a ready-made agent for patching, services, disk space or triage? | [09-administration.md#templates](09-administration.md#templates) |
+| Can agents hand a problem on, from triage to a snapshot to the fix? | [09-administration.md#chains](09-administration.md#chains) |
 | How do I choose and configure the model? | [05-configuration.md#models](05-configuration.md#models), [05-configuration.md#vertex](05-configuration.md#vertex) |
 | Can new agents get our model server without editing each one? | [05-configuration.md#model-defaults](05-configuration.md#model-defaults) |
 | Where does the model's API key go? | [05-configuration.md#model-credentials](05-configuration.md#model-credentials), [09-administration.md#credentials](09-administration.md#credentials) |

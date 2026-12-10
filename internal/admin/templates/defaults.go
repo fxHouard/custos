@@ -204,6 +204,11 @@ func Draft(a *admin.Admin, name, tmpl string) ([]byte, error) {
 // DraftOn is Draft for backend b (draft --sandbox): the template must
 // allow it; the configuration gets b's parts (WithBackend).
 func DraftOn(a *admin.Admin, name, tmpl string, b Backend) ([]byte, error) {
+	return draftOn(a, name, tmpl, b, nil)
+}
+
+// draftOn is DraftOn, for a chain's agent with link.
+func draftOn(a *admin.Admin, name, tmpl string, b Backend, link *Link) ([]byte, error) {
 	if err := host.CheckName(name); err != nil {
 		return nil, err
 	}
@@ -216,12 +221,16 @@ func DraftOn(a *admin.Admin, name, tmpl string, b Backend) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := t.checkLink(link); err != nil {
+			return nil, err
+		}
 		if err := t.allows(b.kind()); err != nil {
 			return nil, err
 		}
 		if cfg, err = os.ReadFile(filepath.Join(t.Dir, "agent.yaml")); err != nil {
 			return nil, err
 		}
+		cfg = withNext(cfg, link)
 	}
 	cfg = WithName(cfg, name)
 	cfg, err := WithBackend(a, cfg, name, b)

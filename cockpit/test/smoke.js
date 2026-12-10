@@ -763,6 +763,7 @@ const cockpit_path = u => (new URL(u).hash.replace(/^#\/?/, "").split("/")[0]);
     check(opts.some(o => o[0] === "patch-pilot-transactional" && o[1] && o[2].includes("for transactional")),
           "a template for transactional systems is offered disabled on a classic one");
     check(opts.some(o => o[0] === "cleaner" && o[1] && o[2].includes("cannot be used")), "a broken template says why");
+    check(!opts.some(o => o[0] === "chain-fixer"), "a chain's template is not offered for a single agent");
     await page.selectOption("#create-from", "service-doctor");
     await page.waitForFunction(() => document.querySelector("#create-agent textarea").value.includes("# Agent template service-doctor"));
     check(await page.inputValue("#create-name") === "service-doctor", "the template's name is the agent's until changed");

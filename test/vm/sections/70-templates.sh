@@ -109,3 +109,52 @@ t3_avc=$(avc_since "$t3_t0" | grep -E 'denied|SELINUX_ERR' || true)
 [ -n "$t3_avc" ] && printf '  %s\n' "$t3_avc" | head -20
 check "no SELinux denial while t3 reads its credential" test -z "$t3_avc"
 check "agent-admin delete t3" agent-admin delete t3
+
+section "A chain of agents"
+# agent-admin chain create (§14a): triage, planner and fixer from the chain
+# templates, each allowed to delegate to the next only, and the planner's
+# snapshots promoted. Their configuration and the gateway's decisions; a
+# chain's run with a model is not part of this.
+# opa_args <agent> <tool> <server> <args JSON>: opa_effect with arguments.
+opa_args() {
+	jq -nc --arg a "agent-$1" --arg t "$2" --arg s "$3" --argjson g "$4" '{input: {principal: {sub: $a, uid: 990, groups: [$a, "mcp-users"], transport: "unix", session_id: "s"},
+		action: "tools.call", resource: {server: $s, kind: "tool", name: $t}, args: $g, grants: []}}' |
+		curl -sS --max-time 10 --unix-socket /run/mcp-gateway/opa.sock http://opa/v1/data/mcp/authz/decision -d @- | jq -r '.result.effect // "none"'
+}
+for n in ct-triage ct-plan ct-fix; do agent-admin delete "$n" >/dev/null 2>&1; done
+added_agents=
+if [ ! -e /etc/mcp-gateway/servers.d/agents.yaml ]; then
+	check "chain create is refused while delegation is off" not agent-admin chain create ct
+	cp /usr/share/custos/gateway/servers.d/agents.yaml /etc/mcp-gateway/servers.d/agents.yaml
+	systemctl reload mcp-gateway.service
+	added_agents=1
+fi
+check "the chain templates are not created on their own" not agent-admin create ct-x --template chain-triage
+check "agent-admin templates names their roles" bash -c \
+	"agent-admin templates | jq -e '[.templates[\"chain-triage\", \"chain-planner\", \"chain-fixer\"].chain] == [\"triage\", \"planner\", \"fixer\"]' >/dev/null"
+check "agent-admin chain create ct" agent-admin chain create ct
+check "ct-triage, ct-plan and ct-fix record their places" bash -c \
+	"grep -qx 'next: ct-plan' /etc/custos/agents/ct-triage/chain && grep -qx 'next: ct-fix' /etc/custos/agents/ct-plan/chain && grep -qx 'role: fixer' /etc/custos/agents/ct-fix/chain"
+check "ct-triage is advisory, the others supervised" bash -c \
+	"agent-admin show ct-triage ct-plan ct-fix | jq -e '[.agents[\"ct-triage\", \"ct-plan\", \"ct-fix\"].mode] == [\"advisory\", \"supervised\", \"supervised\"]' >/dev/null"
+check "ct-plan's snapshots are bounded, promoted by chain create" bash -c \
+	"agent-admin show ct-plan | jq -e '.agents[\"ct-plan\"].categories.snapshots | .mode == \"bounded\" and (.promotion | startswith(\"p-\"))' >/dev/null &&
+	 journalctl -o cat --no-pager --since '@$t0' AGENT_NAME=ct-plan AGENT_EVENT=category.promoted | grep -q snapshots"
+check "the gateway lets ct-triage delegate to ct-plan" eventually 20 bash -c \
+	"$(declare -f opa_args); [ \"\$(opa_args ct-triage delegate agents '{\"agent\": \"ct-plan\"}')\" = allow ]"
+check "but not to ct-fix" bash -c "$(declare -f opa_args); [ \"\$(opa_args ct-triage delegate agents '{\"agent\": \"ct-fix\"}')\" != allow ]"
+check "the gateway lets ct-plan take a root snapshot without approval" bash -c \
+	"$(declare -f opa_args); [ \"\$(opa_args ct-plan create_snapshot snapper '{\"config\": \"root\", \"type\": \"single\"}')\" = allow ]"
+check "ct-fix may delegate to no one" bash -c "$(declare -f opa_args); [ \"\$(opa_args ct-fix delegate agents '{\"agent\": \"ct-triage\"}')\" != allow ]"
+check "agent-admin compare: each is the same as its template" bash -c \
+	"agent-admin compare ct-triage ct-plan ct-fix | jq -e 'all(.[]; .recorded and .configuration.same and .permissions.same)' >/dev/null"
+check "a second chain ct is refused" not agent-admin chain create ct
+for n in ct-triage ct-plan ct-fix; do agent-admin delete "$n" >/dev/null 2>&1; done
+check "agent-admin chain create ct --no-planner --supervised-snapshots is refused" not agent-admin chain create ct --no-planner --supervised-snapshots
+check "agent-admin chain create ct --no-planner: ct-triage hands over to ct-fix" bash -c \
+	"agent-admin chain create ct --no-planner && grep -qx 'next: ct-fix' /etc/custos/agents/ct-triage/chain && ! test -e /etc/custos/agents/ct-plan"
+for n in ct-triage ct-plan ct-fix; do agent-admin delete "$n" >/dev/null 2>&1; done
+if [ -n "$added_agents" ]; then
+	rm -f /etc/mcp-gateway/servers.d/agents.yaml
+	systemctl reload mcp-gateway.service
+fi

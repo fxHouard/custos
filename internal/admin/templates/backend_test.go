@@ -195,7 +195,7 @@ func TestDraftOnQuotesValues(t *testing.T) {
 
 // Every shipped template allows OpenShell (#241), and gives a valid
 // configuration for it, with either driver, for an agent name OpenShell
-// takes.
+// takes. The chain templates are created by chain create, on systemd.
 func TestShippedTemplatesOnOpenShell(t *testing.T) {
 	a, _ := withTemplates(t)
 	withGatewayHTTP(t, a, gatewayHTTP)
@@ -204,6 +204,9 @@ func TestShippedTemplatesOnOpenShell(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, tm := range l.Templates {
+		if tm.Chain != "" {
+			continue
+		}
 		if !strings.Contains(strings.Join(tm.Backends, ","), "openshell") || len(tm.NeedsOpenShell) == 0 {
 			t.Errorf("%s: backends %v, needs_openshell %v", name, tm.Backends, tm.NeedsOpenShell)
 		}

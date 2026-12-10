@@ -47,7 +47,9 @@ async function loadTemplates() {
     }
     const select = document.getElementById("create-from");
     const row = document.getElementById("create-from-row");
-    const list = templates ? Object.entries(templates.templates || {}) : [];
+    // A chain's templates are created together, by agent-admin chain
+    // create (CONTRACT.md §14a), never one by one.
+    const list = templates ? Object.entries(templates.templates || {}).filter(([, t]) => !t.chain) : [];
     if (list.length === 0) {
         row.hidden = true;
         return null;
@@ -510,7 +512,8 @@ function templateSection(a) {
         templateSection.loading = true;
         loadTemplates().then(t => { if (t) renderAgentDetail() });
     }
-    const list = templates ? Object.entries(templates.templates || {}).filter(([, t]) => !t.error) : [];
+    // A chain agent's template is the recorded one (CONTRACT.md §14a).
+    const list = templates ? Object.entries(templates.templates || {}).filter(([, t]) => !t.error && !t.chain) : [];
     const select = el("select", { "aria-label": "Template to compare with", class: "template-pick" },
         el("option", { value: "" }, s.recorded ? "the recorded one (" + s.recorded + ")" : "the recorded one"),
         ...list.map(([n, t]) => el("option", { value: n }, t.title + " (" + n + ")")));

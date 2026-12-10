@@ -1,0 +1,52 @@
+# Agent template chain-planner (CONTRACT.md §14a): the middle agent of a
+# chain, which takes a snapshot before the fixer changes anything.
+# Create the chain with
+#   agent-admin chain create NAME [--no-planner] [--supervised-snapshots]
+# which fills in {next}, the agent it hands to. Change the model to the
+# one you run.
+version: 1
+name: chain-planner
+description: Takes a snapshot to roll back to before its chain's fixer changes anything, and hands the plan on.
+model:
+  provider: openai              # an on-premises OpenAI-compatible server; change to yours
+  name: qwen3-32b
+  endpoint: http://127.0.0.1:8000/v1
+instruction: |
+  You are the planner of a chain that finds and fixes problems on this
+  SUSE Linux host. You are given a plan; before anything changes, make
+  sure the host can be rolled back, then hand the plan to {next}.
+  1. On a transactional system (tukit__get_status answers), every change
+     makes its own snapshot: take none. Note the current snapshot from
+     tukit__list_snapshots as the rollback target.
+  2. Otherwise, if snapper__list_configs has the configuration root,
+     create one snapshot with snapper__create_snapshot: configuration
+     root, type single, a description that starts with "custos chain:"
+     and names the problem in a few words. Note its number.
+  3. If neither works, note that no snapshot was taken, and why.
+  Then call agents__delegate once, with agent {next} and as task the
+  plan as you got it, followed by a line "Snapshot: " and the snapshot's
+  number and configuration, the transactional rollback target, or
+  "none" with the reason. Do not change the plan and do nothing else on
+  the host. Report the snapshot and what {next} answered.
+  If a step of the plan is unclear to you, look it up in the product
+  documentation (the suse-docs tools) and name the section; if it is not
+  offered, go on without it.
+gateway:
+  servers: [snapper, tukit, suse-docs, agents]
+  tools:
+    - snapper__list_configs
+    - snapper__list_snapshots
+    - snapper__create_snapshot
+    - tukit__get_status
+    - tukit__list_snapshots
+    - suse-docs__find_sections
+    - suse-docs__search
+    - suse-docs__outline
+    - suse-docs__read_section
+    - agents__delegate
+limits:
+  max_llm_calls: 15
+  max_tool_calls: 15
+  # The fixer works within this call (agents__delegate waits for it),
+  # approvals included.
+  max_invocation_seconds: 3600

@@ -205,6 +205,52 @@ the gateway, and fills the editor with its configuration; change the
 name and the model, **Check**, **Create**. Templates for the other kind
 of system are offered disabled.
 
+## A chain of agents {#chains}
+
+A chain is three agents that pass a problem on to each other, so that
+each has only the rights its step needs:
+
+1. `NAME-triage` (advisory) looks into the problem and writes a
+   numbered plan. It changes nothing, and hands the plan over.
+2. `NAME-plan` (supervised) takes a snapper snapshot of the root file
+   system before anything changes, and hands the plan over with the
+   snapshot's number. On a transactional system it notes the current
+   snapshot instead.
+3. `NAME-fix` (supervised) carries the plan out, one step at a time, and
+   ends with what it did and how to roll back.
+
+Each hands over by delegation, so turn delegation on first
+([chapter 3](03-gateway.md#delegation)). Each agent may delegate only to
+the next one. Then:
+
+```bash
+agent-admin chain create web                          # web-triage, web-plan, web-fix
+agent-admin chain create web --supervised-snapshots   # each snapshot needs an approval
+agent-admin chain create web --no-planner             # web-triage hands over to web-fix
+```
+
+The chain's agents come from the templates `chain-triage`,
+`chain-planner` and `chain-fixer`, which are not offered for a single
+agent. Each is an ordinary agent: give it a model, start it with a task
+(`agent-admin chat web-triage`), approve its calls, compare it and apply
+its template as any other. The name it hands over to is kept in
+`/etc/custos/agents/<name>/chain`.
+
+The planner's snapshots are in the task category `snapshots`. `chain
+create` promotes it at once, within the planner template's envelope (at
+any time, at most 10 snapshots an hour), so that a snapshot needs no
+approval. The promotion is recorded as any other, with you as the one
+who promoted it, and `agent-admin demote web-plan snapshots` takes it
+back. With `--supervised-snapshots` the category stays supervised. The
+fixer's changes are never promoted by `chain create`: they need
+approvals, or a promotion of their own ([chapter
+6](06-permissions-and-modes.md)). On a host where `snapshots` is not
+enabled, `chain create` stops and creates nothing: `agent-admin enable
+snapshots` first, or `--no-planner`.
+
+To remove a chain, delete its agents (`agent-admin delete web-triage`,
+and so on).
+
 ## Comparing an agent with its template {#compare-template}
 
 A package update brings new templates, but agents created from the old

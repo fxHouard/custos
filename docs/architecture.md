@@ -63,6 +63,7 @@ A package imports only packages from rows above its own layer.
 | 5 | `internal/admin/chat` | root | `agent-admin chat`: a conversation with an agent on the terminal, over its AG-UI endpoint | §11 |
 | 5 | `internal/admin/admintest` | tests | `agent-admin` on a test host, with the shipped categories and an agent | |
 | 6 | `internal/admin/setup` | root | `custos-setup`: the bundled diagnostics install | §17a |
+| 6 | `internal/admin/chain` | root | `agent-admin chain create`: a chain of agents (triage, planner, fixer) from the chain templates, the planner's snapshots promoted | §6a, §14a, §17 |
 | 7 | `cmd/agent-launcher`, `cmd/agent-delegate`, `cmd/agent-openshell-relay`, `cmd/agent-admin`, `cmd/custos-setup` | | the programs: arguments, environment, exit status | |
 
 The packages on top of `internal/admin` (layers 5 and 6) are functions
