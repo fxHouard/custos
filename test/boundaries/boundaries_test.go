@@ -28,7 +28,7 @@ var layers = [][]string{
 	{"internal/gatewayconf", "internal/agui", "internal/host/hosttest"},
 	{"internal/launcher", "internal/admin"},
 	{"internal/admin/idp", "internal/admin/templates", "internal/admin/promotion", "internal/admin/oshsetup", "internal/admin/chat", "internal/admin/admintest"},
-	{"internal/admin/setup"},
+	{"internal/admin/setup", "internal/admin/chain"},
 	{"cmd/agent-launcher", "cmd/agent-delegate", "cmd/agent-openshell-relay", "cmd/agent-admin", "cmd/custos-setup"},
 }
 

@@ -1,0 +1,9 @@
+title: Chain - fixer
+description: The last agent of a chain (agent-admin chain create). Carries out the plan it is handed by starting, restarting or reloading services, each with an approval until config-lifecycle is promoted, and reports how to roll back.
+chain: fixer
+system: any
+mode: supervised
+needs:
+  - systemd-mcp
+  - delegation between agents (mcp-gateway's server agents, agent-admin delegation-setup)
+  - for checking against the product documentation (optional), mcp-docs at the gateway as the server suse-docs, with documentation such as suse-docs-mcp-sles-16.0 and custos-docs

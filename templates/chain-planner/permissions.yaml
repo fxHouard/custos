@@ -1,0 +1,20 @@
+# What a chain's planner may do at the gateway (CONTRACT.md §6, §6a):
+# look at the snapshots, create one of the root configuration, and hand
+# the plan to the next agent of the chain ({next}, filled in by
+# agent-admin chain create). Creating a snapshot is in the category
+# snapshots, which chain create promotes (envelopes/snapshots.yaml)
+# unless --supervised-snapshots is given; otherwise each asks.
+- {server: snapper, tool: list_configs, read_only: true}
+- {server: snapper, tool: list_snapshots, read_only: true}
+- {server: snapper, tool: create_snapshot, category: snapshots, args: {config: '^root$'}}
+# On a transactional system, with mcp-server-tukit:
+- {server: tukit, tool: get_status, read_only: true}
+- {server: tukit, tool: list_snapshots, read_only: true}
+# The product documentation through the gateway (mcp-docs as the server
+# suse-docs): reading only. Without it, these are never asked.
+- {server: suse-docs, tool: find_sections, read_only: true}
+- {server: suse-docs, tool: search, read_only: true}
+- {server: suse-docs, tool: outline, read_only: true}
+- {server: suse-docs, tool: read_section, read_only: true}
+# The hand-over, to the next agent of the chain only:
+- {server: agents, tool: delegate, read_only: true, args: {agent: '^{next}$'}}

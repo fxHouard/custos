@@ -51,6 +51,9 @@ var knownTools = map[string]struct{ read, change []string }{
 	"suse-docs": {
 		read: []string{"list_docs", "outline", "search", "find_sections", "read_section", "read_lines"},
 	},
+	// The gateway's server agents (agent-delegate, §9): delegation, which
+	// only the chain templates use, each to the next agent only.
+	"agents": {read: []string{"delegate"}},
 	// mcp-gateway's server restarts (1.16, mcp-gateway-restarts-server).
 	"restarts": {
 		read: []string{"pending_restarts"},

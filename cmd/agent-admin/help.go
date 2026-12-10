@@ -76,6 +76,10 @@ var help = sortedHelp([]helpGroup{
 			"Give the agent its template's configuration, its permissions, or both (without either option).",
 			"The agent keeps its name, model, schedules, events, sandbox, gateway connection, mode, categories and credentials.",
 		}},
+		{"chain create NAME [--no-planner] [--supervised-snapshots]", []string{
+			"Create a chain of agents from the chain templates: NAME-triage hands its plan over to NAME-plan, which takes a snapshot and hands over to NAME-fix. Delegation must be on.",
+			"The planner's snapshots are promoted within its template's envelope, recorded as any promotion. --supervised-snapshots leaves them needing approval; --no-planner leaves the planner out.",
+		}},
 	}},
 	{"What an agent may do (enforced by mcp-gateway)", []helpEntry{
 		{"mode NAME advisory|supervised|bounded", []string{"Set the agent's autonomy mode."}},

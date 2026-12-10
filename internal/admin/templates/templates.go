@@ -50,6 +50,9 @@ type Template struct {
 	// NeedsOpenShell: what an agent in an OpenShell sandbox needs on top
 	// of Needs.
 	NeedsOpenShell []string `yaml:"needs_openshell,omitempty" json:"needs_openshell,omitempty"`
+	// Chain: the template's role in a chain of agents (triage, planner,
+	// fixer); such a template is created only by chain create (§14a).
+	Chain string `yaml:"chain,omitempty" json:"chain,omitempty"`
 
 	name string
 
@@ -157,6 +160,9 @@ func loadTemplate(a *admin.Admin, name, dir string) (*Template, error) {
 	if len(t.NeedsOpenShell) > 0 && !slices.Contains(t.Backends, "openshell") {
 		return nil, bad("template.yaml", errors.New("needs_openshell without openshell in backends"))
 	}
+	if t.Chain != "" && !slices.Contains(ChainRoles, t.Chain) {
+		return nil, bad("template.yaml", fmt.Errorf("chain %q: want %s", t.Chain, strings.Join(ChainRoles, ", ")))
+	}
 	t.Dir, t.name = dir, name
 	cb, err := os.ReadFile(filepath.Join(dir, "agent.yaml"))
 	if err != nil {
@@ -173,6 +179,9 @@ func loadTemplate(a *admin.Admin, name, dir string) (*Template, error) {
 	perms, err := templatePermissions(a, dir)
 	if err != nil {
 		return nil, bad("permissions.yaml", err)
+	}
+	if err := t.checkChain(cb, perms); err != nil {
+		return nil, bad("agent.yaml and permissions.yaml", err)
 	}
 	cats := map[string]bool{}
 	for _, p := range perms {
@@ -256,6 +265,11 @@ func Create(a *admin.Admin, name, tmpl, from string) error {
 // the template must allow it. With FILE, the configuration says where the
 // agent runs, and b is not given.
 func CreateOn(a *admin.Admin, name, tmpl, from string, b Backend) error {
+	return create(a, name, tmpl, from, b, nil)
+}
+
+// create is CreateOn, for a chain's agent with link (CreateChainAgent).
+func create(a *admin.Admin, name, tmpl, from string, b Backend, link *Link) error {
 	if err := host.CheckName(name); err != nil {
 		return err
 	}
@@ -264,6 +278,9 @@ func CreateOn(a *admin.Admin, name, tmpl, from string, b Backend) error {
 	}
 	t, err := getTemplate(a, tmpl)
 	if err != nil {
+		return err
+	}
+	if err := t.checkLink(link); err != nil {
 		return err
 	}
 	var cfg []byte
@@ -282,10 +299,10 @@ func CreateOn(a *admin.Admin, name, tmpl, from string, b Backend) error {
 		if err := t.allows(b.kind()); err != nil {
 			return err
 		}
-	} else if cfg, err = DraftOn(a, name, tmpl, b); err != nil {
+	} else if cfg, err = draftOn(a, name, tmpl, b, link); err != nil {
 		return err
 	}
-	perms, err := templatePermissions(a, t.Dir)
+	perms, err := permissionsFor(a, t, link)
 	if err != nil {
 		return fmt.Errorf("template %s: permissions.yaml: %w", tmpl, err)
 	}
@@ -297,6 +314,11 @@ func CreateOn(a *admin.Admin, name, tmpl, from string, b Backend) error {
 	}
 	if err := recordTemplate(a, name, tmpl); err != nil {
 		return err
+	}
+	if link != nil {
+		if err := recordLink(a, name, *link); err != nil {
+			return err
+		}
 	}
 	d, err := a.ReadGateway(name)
 	if err != nil {

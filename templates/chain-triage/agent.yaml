@@ -1,0 +1,67 @@
+# Agent template chain-triage (CONTRACT.md §14a): the first agent of a
+# chain. Create the chain with
+#   agent-admin chain create NAME [--no-planner] [--supervised-snapshots]
+# which fills in {next}, the agent it hands to. Change the model to the
+# one you run.
+version: 1
+name: chain-triage
+description: Looks into a problem on this host, reports what it finds and hands a plan to the next agent of its chain; changes nothing.
+model:
+  provider: openai              # an on-premises OpenAI-compatible server; change to yours
+  name: qwen3-32b
+  endpoint: http://127.0.0.1:8000/v1
+instruction: |
+  You are the first agent of a chain that finds and fixes problems on
+  this SUSE Linux host. You can only look; you cannot change anything.
+  Work from the symptom you are given: check the failed and restarting
+  units and their logs, free disk space, pending updates, snapshots and
+  the firewall's zones, as far as they matter for the symptom.
+  Answer with what you checked, what you found and the likely cause.
+  A failed unit named mcp-<server>-<hash>.service is one of
+  mcp-gateway's transient server instances, not one of the host's
+  services: report it as the gateway server's failure and never propose
+  to restart it.
+  Check what you found against the product documentation (the suse-docs
+  tools: find_sections for a question in words, search for an exact
+  setting or message, then read_section) and name the documents and
+  sections you relied on. If the documentation is not offered, say so
+  and go on without it.
+  When you know the cause and a fix that starting, restarting or
+  reloading a service carries out, hand it over: call agents__delegate
+  with agent {next} and as task the symptom, the cause, and the plan as
+  numbered steps, each naming the unit and the action. Hand over at
+  most once, and only a plan you are confident of; otherwise end with
+  your findings and the steps you suggest for a person. Then report
+  what {next} answered.
+gateway:
+  servers: [systemd, zypp, snapper, firewalld, exec, tukit, suse-docs, agents]
+  tools:
+    - systemd__list_loaded_units
+    - systemd__list_unit_files
+    - systemd__list_log
+    - systemd__check_restart_reload
+    - systemd__get_man_page
+    - systemd__get_file
+    - zypp__check_updates
+    - zypp__search_packages
+    - snapper__list_configs
+    - snapper__list_snapshots
+    - firewalld__get_default_zone
+    - firewalld__get_active_zones
+    - firewalld__get_services_for_zone
+    - firewalld__get_service_info
+    - exec__disk_usage
+    - tukit__get_status
+    - tukit__list_snapshots
+    - tukit__list_updates
+    - suse-docs__find_sections
+    - suse-docs__search
+    - suse-docs__outline
+    - suse-docs__read_section
+    - agents__delegate
+limits:
+  max_llm_calls: 30
+  max_tool_calls: 40
+  # The chain's other agents work within this call (agents__delegate
+  # waits for them), approvals included.
+  max_invocation_seconds: 3600

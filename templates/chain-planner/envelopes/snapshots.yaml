@@ -1,0 +1,8 @@
+# The envelope agent-admin chain create promotes snapshots with
+# (CONTRACT.md §6a): a snapshot before a change at any time of day, at
+# most ten an hour; beyond that, each asks. To promote by hand instead
+# (after chain create --supervised-snapshots):
+#   agent-admin promote NAME-plan snapshots --envelope envelopes/snapshots.yaml
+windows:
+  - {from: '00:00', to: '23:59'}
+rate: {calls: 10, per: 1h}

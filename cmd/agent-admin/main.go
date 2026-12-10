@@ -8,6 +8,7 @@
 //	cmd_credentials.go  internal/admin            the agents' credentials
 //	cmd_enablement.go   internal/admin            task categories on the host, the seal, the issuers
 //	cmd_templates.go    internal/admin/templates  templates, model defaults, compare and apply
+//	cmd_chains.go       internal/admin/chain      a chain of agents: triage, planner, fixer
 //	cmd_promotion.go    internal/admin/promotion  readiness, promote, demote, review, evaluate, feedback
 //	cmd_idp.go          internal/admin/idp        the identity provider
 //	cmd_openshell.go    internal/admin/oshsetup   OpenShell on the host
@@ -56,7 +57,7 @@ type command struct {
 }
 
 // groups are the groups' tables; a new group is added here.
-var groups = [][]command{agentCommands, credentialCommands, enablementCommands, templateCommands, promotionCommands, idpCommands, openshellCommands, chatCommands}
+var groups = [][]command{agentCommands, credentialCommands, enablementCommands, templateCommands, chainCommands, promotionCommands, idpCommands, openshellCommands, chatCommands}
 
 // commands are all of them, by name.
 var commands = func() map[string]command {
